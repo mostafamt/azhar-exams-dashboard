@@ -1,11 +1,15 @@
 // Imports a folder of exam PDFs as exams of one subject, like the dashboard's PDF upload does:
-// each page is rendered (pdftoppm), shrunk to ≤2000px WebP (ImageMagick), uploaded to Cloudinary
+// each page is rendered to ≤2000px WebP (pdftoppm + ImageMagick, or pdf.js when they are not
+// installed), uploaded to Cloudinary
 // through the unsigned preset, and the exam doc is created with its `images` in page order.
 //
 // File names must look like (subject_order_…; the order number sets the exam's `order`):
 //   كيمياء_01_الدور_الأول_1446هـ.pdf          → 1446h-first-round   (hijri year)
 //   نحو_01_الدور_الأول_2025م.pdf              → 2025-first          (gregorian year)
 //   نحو_23_نموذج_تجريبي_موقع_الأزهر_2022م.pdf → 2022-azhar-sample   (-1, -2… when a year has several)
+//   نحو_أدبي_54_نموذج_تجريبي_2025م.pdf        → same («أدبي» and «موقع_الأزهر» are optional)
+//
+// When the folder's numbering does not start at 01, pass its first number (--first=32 → order 2).
 //
 //   node --env-file=.env scripts/import-exam-pdfs.mjs pdfs third-secondary/scientific/chemistry
 //   ACCESS_TOKEN=… node --env-file=.env scripts/import-exam-pdfs.mjs pdfs third-secondary/scientific/chemistry --write
@@ -14,12 +18,15 @@
 // whose id already exists is skipped, so the script can be re-run after a failure.
 
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 
 const [dir, target] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const WRITE = process.argv.includes('--write')
+const FIRST = Number(process.argv.find((a) => a.startsWith('--first='))?.split('=')[1] ?? 1)
+if (!Number.isInteger(FIRST)) throw new Error('--first must be a number')
 if (!dir || !target) throw new Error('usage: import-exam-pdfs.mjs <pdf-dir> <grade>/<section>/<subject> [--write]')
 const [gradeId, sectionId, subjectId] = target.split('/')
 
@@ -42,10 +49,10 @@ const ROUNDS = {
   'الثاني': { hijriSlug: 'second-round', slug: 'second', term: 'retake' },
 }
 
-// booklet-2026 is order 1, so file 01 gets order 2
+// booklet-2026 is order 1, so the first file gets order 2
 function parseName(file) {
   const name = file.normalize('NFC')
-  let m = name.match(/^[^_]+_(\d+)_الدور_(الأول|الثاني)_(\d{4})(هـ|م)\.pdf$/)
+  let m = name.match(/^[^_\d]+(?:_[^_\d]+)*_(\d+)_الدور_(الأول|الثاني)_(\d{4})(هـ|م)\.pdf$/)
   if (m) {
     const [, order, round, y, era] = m
     const hijri = era === 'هـ'
@@ -56,10 +63,10 @@ function parseName(file) {
       // The exams sit in late spring/summer, so hijri year H falls in gregorian H + 579 (1446 → 2025)
       year: hijri ? Number(y) + 579 : Number(y),
       term: ROUNDS[round].term,
-      order: Number(order) + 1,
+      order: Number(order) - FIRST + 2,
     }
   }
-  m = name.match(/^[^_]+_(\d+)_نموذج_تجريبي_موقع_الأزهر_(\d{4})م\.pdf$/)
+  m = name.match(/^[^_\d]+(?:_[^_\d]+)*_(\d+)_نموذج_تجريبي(?:_موقع_الأزهر)?_(\d{4})م\.pdf$/)
   if (m) {
     const [, order, y] = m
     return {
@@ -68,7 +75,7 @@ function parseName(file) {
       name: `نموذج تجريبي (موقع الأزهر) ${y}`,
       year: Number(y),
       term: null,
-      order: Number(order) + 1,
+      order: Number(order) - FIRST + 2,
     }
   }
   throw new Error(`unexpected file name: ${file}`)
@@ -114,8 +121,50 @@ async function exists(path) {
   return true
 }
 
+function hasCommand(name, arg) {
+  try {
+    execFileSync(name, [arg], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+const USE_POPPLER = hasCommand('pdftoppm', '-v') && hasCommand('magick', '-version')
+
+async function renderPagesPdfjs(pdf, outDir) {
+  const require = createRequire(import.meta.url)
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const { createCanvas } = require('@napi-rs/canvas')
+  const root = dirname(require.resolve('pdfjs-dist/package.json')).split(sep).join('/')
+  const doc = await getDocument({
+    data: new Uint8Array(readFileSync(pdf)),
+    cMapUrl: `${root}/cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${root}/standard_fonts/`,
+    wasmUrl: `${root}/wasm/`,
+    verbosity: 0,
+  }).promise
+  const paths = []
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n)
+    const base = page.getViewport({ scale: 1 })
+    const viewport = page.getViewport({ scale: MAX_SIDE / Math.max(base.width, base.height) })
+    const canvas = createCanvas(Math.round(viewport.width), Math.round(viewport.height))
+    const canvasContext = canvas.getContext('2d')
+    canvasContext.fillStyle = 'white'
+    canvasContext.fillRect(0, 0, canvas.width, canvas.height)
+    await page.render({ canvasContext, viewport, canvas }).promise
+    const path = join(outDir, `p-${String(n).padStart(3, '0')}.webp`)
+    writeFileSync(path, canvas.toBuffer('image/webp', 85))
+    paths.push(path)
+  }
+  await doc.loadingTask.destroy()
+  return paths
+}
+
 // Renders every page to a ≤2000px WebP; returns the file paths in page order.
-function renderPages(pdf, outDir) {
+async function renderPages(pdf, outDir) {
+  if (!USE_POPPLER) return renderPagesPdfjs(pdf, outDir)
   execFileSync('pdftoppm', ['-png', '-scale-to', String(RENDER_LONG_SIDE), pdf, join(outDir, 'p')])
   return readdirSync(outDir)
     .filter((f) => f.endsWith('.png'))
@@ -196,7 +245,7 @@ for (const exam of exams) {
   }
   const work = mkdtempSync(join(tmpdir(), 'exam-pdf-'))
   try {
-    const pages = renderPages(join(dir, exam.file), work)
+    const pages = await renderPages(join(dir, exam.file), work)
     const folder = `${ROOT_FOLDER}/exams/${gradeId}/${sectionId}/${subjectId}/${exam.id}`
     const images = []
     for (const page of pages) images.push(await upload(page, folder))
