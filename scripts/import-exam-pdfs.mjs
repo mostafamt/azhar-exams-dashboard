@@ -8,6 +8,7 @@
 //   نحو_01_الدور_الأول_2025م.pdf              → 2025-first          (gregorian year)
 //   نحو_23_نموذج_تجريبي_موقع_الأزهر_2022م.pdf → 2022-azhar-sample   (-1, -2… when a year has several)
 //   نحو_أدبي_54_نموذج_تجريبي_2025م.pdf        → same («أدبي» and «موقع_الأزهر» are optional)
+//   نحو_2ث_علمي_01_محافظة_القاهرة_2025م.pdf   → 2025-first-term-cairo (order 1; needs --term=first|second)
 //
 // When the folder's numbering does not start at 01, pass its first number (--first=32 → order 2).
 //
@@ -27,6 +28,8 @@ const [dir, target] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const WRITE = process.argv.includes('--write')
 const FIRST = Number(process.argv.find((a) => a.startsWith('--first='))?.split('=')[1] ?? 1)
 if (!Number.isInteger(FIRST)) throw new Error('--first must be a number')
+const TERM = process.argv.find((a) => a.startsWith('--term='))?.split('=')[1]
+if (TERM !== undefined && !['first', 'second'].includes(TERM)) throw new Error('--term must be first or second')
 if (!dir || !target) throw new Error('usage: import-exam-pdfs.mjs <pdf-dir> <grade>/<section>/<subject> [--write]')
 const [gradeId, sectionId, subjectId] = target.split('/')
 
@@ -47,6 +50,29 @@ const MAX_SIDE = 2000
 const ROUNDS = {
   'الأول': { hijriSlug: 'first-round', slug: 'first', term: null },
   'الثاني': { hijriSlug: 'second-round', slug: 'second', term: 'retake' },
+}
+
+const GOVERNORATES = {
+  'القاهرة': 'cairo',
+  'الجيزة': 'giza',
+  'القليوبية': 'qalyubia',
+  'الغربية': 'gharbia',
+  'الشرقية': 'sharqia',
+  'المنوفية': 'monufia',
+  'الدقهلية': 'dakahlia',
+  'كفر الشيخ': 'kafr-el-sheikh',
+  'الإسماعيلية': 'ismailia',
+  'الوادي الجديد': 'new-valley',
+  'مطروح': 'matrouh',
+  'الفيوم': 'fayoum',
+  'بني سويف': 'beni-suef',
+  'المنيا': 'minya',
+  'أسيوط': 'assiut',
+  'قنا': 'qena',
+  'الأقصر': 'luxor',
+  'الإسكندرية': 'alexandria',
+  'البحيرة': 'beheira',
+  'سوهاج': 'sohag',
 }
 
 // booklet-2026 is order 1, so the first file gets order 2
@@ -76,6 +102,23 @@ function parseName(file) {
       year: Number(y),
       term: null,
       order: Number(order) - FIRST + 2,
+    }
+  }
+  // The prefix may hold digits («2ث»), so the order is the number right before «محافظة»
+  m = name.match(/^.+_(\d+)_محافظة_(.+)_(\d{4})م\.pdf$/)
+  if (m) {
+    const [, order, raw, y] = m
+    const governorate = raw.replaceAll('_', ' ')
+    const slug = GOVERNORATES[governorate]
+    if (!slug) throw new Error(`unknown governorate: ${file}`)
+    if (!TERM) throw new Error('governorate exams need --term=first|second')
+    return {
+      file,
+      id: `${y}-${TERM}-term-${slug}`,
+      name: `محافظة ${governorate} ${y}`,
+      year: Number(y),
+      term: TERM,
+      order: Number(order),
     }
   }
   throw new Error(`unexpected file name: ${file}`)
