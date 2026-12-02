@@ -9,6 +9,7 @@
 //   نحو_23_نموذج_تجريبي_موقع_الأزهر_2022م.pdf → 2022-azhar-sample   (-1, -2… when a year has several)
 //   نحو_أدبي_54_نموذج_تجريبي_2025م.pdf        → same («أدبي» and «موقع_الأزهر» are optional)
 //   نحو_2ث_علمي_01_محافظة_القاهرة_2025م.pdf   → 2025-first-term-cairo (order 1; needs --term=first|second)
+//   تفسير_وحديث_3ع_01_منطقة_القاهرة_2026م.pdf → same, named «منطقة القاهرة 2026» (Azhar region)
 //
 // When the folder's numbering does not start at 01, pass its first number (--first=32 → order 2).
 //
@@ -104,10 +105,10 @@ function parseName(file) {
       order: Number(order) - FIRST + 2,
     }
   }
-  // The prefix may hold digits («2ث»), so the order is the number right before «محافظة»
-  m = name.match(/^.+_(\d+)_محافظة_(.+)_(\d{4})م\.pdf$/)
+  // The prefix may hold digits («2ث»), so the order is the number right before «محافظة» or «منطقة»
+  m = name.match(/^.+_(\d+)_(محافظة|منطقة)_(.+)_(\d{4})م\.pdf$/)
   if (m) {
-    const [, order, raw, y] = m
+    const [, order, kind, raw, y] = m
     const governorate = raw.replaceAll('_', ' ')
     const slug = GOVERNORATES[governorate]
     if (!slug) throw new Error(`unknown governorate: ${file}`)
@@ -115,7 +116,7 @@ function parseName(file) {
     return {
       file,
       id: `${y}-${TERM}-term-${slug}`,
-      name: `محافظة ${governorate} ${y}`,
+      name: `${kind} ${governorate} ${y}`,
       year: Number(y),
       term: TERM,
       order: Number(order),
