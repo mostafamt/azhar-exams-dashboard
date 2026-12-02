@@ -10,6 +10,7 @@
 //   نحو_أدبي_54_نموذج_تجريبي_2025م.pdf        → same («أدبي» and «موقع_الأزهر» are optional)
 //   نحو_2ث_علمي_01_محافظة_القاهرة_2025م.pdf   → 2025-first-term-cairo (order 1; needs --term=first|second)
 //   تفسير_وحديث_3ع_01_منطقة_القاهرة_2026م.pdf → same, named «منطقة القاهرة 2026» (Azhar region)
+//   تفسير_وحديث_2ع_01_قطاع_المعاهد_الأزهرية_2026م.pdf → 2026-first-term-azhar-institutes (nationwide paper)
 //
 // When the folder's numbering does not start at 01, pass its first number (--first=32 → order 2).
 //
@@ -74,6 +75,12 @@ const GOVERNORATES = {
   'الإسكندرية': 'alexandria',
   'البحيرة': 'beheira',
   'سوهاج': 'sohag',
+  'البحر الأحمر': 'red-sea',
+}
+
+// «قطاع …» papers are set nationwide by the institutes sector, not by one region
+const SECTORS = {
+  'المعاهد الأزهرية': 'azhar-institutes',
 }
 
 // booklet-2026 is order 1, so the first file gets order 2
@@ -105,13 +112,13 @@ function parseName(file) {
       order: Number(order) - FIRST + 2,
     }
   }
-  // The prefix may hold digits («2ث»), so the order is the number right before «محافظة» or «منطقة»
-  m = name.match(/^.+_(\d+)_(محافظة|منطقة)_(.+)_(\d{4})م\.pdf$/)
+  // The prefix may hold digits («2ث»), so the order is the number right before «محافظة», «منطقة» or «قطاع»
+  m = name.match(/^.+_(\d+)_(محافظة|منطقة|قطاع)_(.+)_(\d{4})م\.pdf$/)
   if (m) {
     const [, order, kind, raw, y] = m
     const governorate = raw.replaceAll('_', ' ')
-    const slug = GOVERNORATES[governorate]
-    if (!slug) throw new Error(`unknown governorate: ${file}`)
+    const slug = (kind === 'قطاع' ? SECTORS : GOVERNORATES)[governorate]
+    if (!slug) throw new Error(`unknown ${kind === 'قطاع' ? 'sector' : 'governorate'}: ${file}`)
     if (!TERM) throw new Error('governorate exams need --term=first|second')
     return {
       file,
