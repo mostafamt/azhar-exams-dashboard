@@ -9,18 +9,12 @@ import {
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { collectionPath, docPath, SLUG_PATTERN } from './paths'
+import { sortItems } from './sortItems'
+
+export { sortItems }
 
 // Top-level app routes; a grade with one of these ids would be unreachable
-const RESERVED_GRADE_IDS = ['login', 'question-bank']
-
-// Docs without `order` (e.g. created in the console) sort after ordered ones, then by name.
-export function sortItems(items) {
-  return [...items].sort(
-    (a, b) =>
-      (a.order ?? Infinity) - (b.order ?? Infinity) ||
-      (a.name ?? '').localeCompare(b.name ?? '', 'ar'),
-  )
-}
+const RESERVED_GRADE_IDS = ['login', 'question-bank', 'stats']
 
 export async function listItems(parentIds) {
   const snapshot = await getDocs(collection(db, collectionPath(parentIds)))

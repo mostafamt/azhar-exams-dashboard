@@ -26,6 +26,11 @@ export function Navbar() {
               <li>
                 <NavLink to="/question-bank">بنك الأسئلة</NavLink>
               </li>
+              {isAdmin && (
+                <li>
+                  <NavLink to="/stats">الإحصائيات</NavLink>
+                </li>
+              )}
             </ul>
           </nav>
 

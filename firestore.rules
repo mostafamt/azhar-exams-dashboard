@@ -36,6 +36,18 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Collection-group reads for the statistics page (docs/stats-plan.md). Nothing new is exposed:
+    // the tree is already public above, but a collection-group query needs a {path=**} match.
+    match /{path=**}/sections/{sectionId} {
+      allow read: if true;
+    }
+    match /{path=**}/subjects/{subjectId} {
+      allow read: if true;
+    }
+    match /{path=**}/exams/{examId} {
+      allow read: if true;
+    }
+
     // A multiple-choice question: a body, exactly 4 choices and the index of the correct one.
     function validChoice(choice) {
       return choice is string && choice.size() > 0 && choice.size() <= 300;

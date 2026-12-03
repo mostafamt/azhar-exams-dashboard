@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FolderPlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { BarChart3, ChevronLeft, FolderPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { Breadcrumbs } from '../components/Breadcrumbs'
 import { CategoryDeleteDialog } from '../components/CategoryDeleteDialog'
@@ -9,6 +9,7 @@ import { Empty, ErrorMessage, Loading } from '../components/Status'
 import { useCategories, useCollection } from '../hooks/useCollection'
 import { useIsAdmin } from '../hooks/useIsAdmin'
 import { useRouteIds } from '../hooks/useRouteIds'
+import { useStatsSummary } from '../hooks/useStats'
 import { childLevel, LEVEL_LABELS, LEVEL_SINGULAR, routeFor, TERM_LABELS } from '../lib/paths'
 
 // Splits subjects into their categories (in category order), then "أخرى" for the rest.
@@ -78,6 +79,9 @@ export function LevelPage() {
   const [dialog, setDialog] = useState(null)
   const closeDialog = () => setDialog(null)
 
+  // Admins get a few totals above the grade list; the full report is on /stats
+  const summary = useStatsSummary(isAdmin && ids.length === 0)
+
   const groups = isSubjects && categories.items.length > 0 ? groupByCategory(items, categories.items) : null
   // Students don't need to see categories that have no subjects yet
   const visibleGroups = groups?.filter((g) => isAdmin || g.items.length > 0)
@@ -102,6 +106,25 @@ export function LevelPage() {
           </div>
         )}
       </header>
+
+      {summary && (
+        // A slim admin-only bar, styled unlike the grade cards so it doesn't read as one of them
+        <aside className="admin-summary" aria-label="ملخص للمشرفين">
+          <span className="admin-summary-tag">
+            <BarChart3 size={16} aria-hidden="true" />
+            للمشرفين
+          </span>
+          <span className="admin-summary-numbers">
+            <span><strong>{summary.exams}</strong> امتحان</span>
+            <span><strong>{summary.subjects}</strong> مادة</span>
+            <span><strong>{summary.questions}</strong> سؤال في البنك</span>
+          </span>
+          <Link to="/stats" className="admin-summary-link">
+            الإحصائيات والناقص
+            <ChevronLeft size={16} aria-hidden="true" />
+          </Link>
+        </aside>
+      )}
 
       {loading || categories.loading ? (
         <Loading />

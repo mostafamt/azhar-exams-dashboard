@@ -6,7 +6,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing'
-import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
+import { collectionGroup, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
 
 const EXAM = 'grades/g/sections/s/subjects/sub/exams/e'
 const QUESTIONS = 'questions/mcq-questions/items'
@@ -47,6 +47,17 @@ describe('firestore', () => {
   test('anyone can read the tree', async () => {
     await assertSucceeds(getDoc(doc(anon().firestore(), 'grades/g')))
     await assertSucceeds(getDoc(doc(anon().firestore(), EXAM)))
+  })
+
+  test('anyone can read the tree with collection-group queries (statistics page)', async () => {
+    const db = anon().firestore()
+    for (const level of ['sections', 'subjects', 'exams']) {
+      await assertSucceeds(getDocs(collectionGroup(db, level)))
+    }
+  })
+
+  test('collection-group reads stay read-only', async () => {
+    await assertFails(setDoc(doc(student().firestore(), 'other/x/exams/e'), { name: 'x' }))
   })
 
   test('anonymous and signed-in non-admins cannot write', async () => {

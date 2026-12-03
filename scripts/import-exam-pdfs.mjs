@@ -25,6 +25,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
+import { GOVERNORATES, SECTORS } from '../src/lib/governorates.js'
 
 const [dir, target] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const WRITE = process.argv.includes('--write')
@@ -52,35 +53,6 @@ const MAX_SIDE = 2000
 const ROUNDS = {
   'الأول': { hijriSlug: 'first-round', slug: 'first', term: null },
   'الثاني': { hijriSlug: 'second-round', slug: 'second', term: 'retake' },
-}
-
-const GOVERNORATES = {
-  'القاهرة': 'cairo',
-  'الجيزة': 'giza',
-  'القليوبية': 'qalyubia',
-  'الغربية': 'gharbia',
-  'الشرقية': 'sharqia',
-  'المنوفية': 'monufia',
-  'الدقهلية': 'dakahlia',
-  'كفر الشيخ': 'kafr-el-sheikh',
-  'الإسماعيلية': 'ismailia',
-  'الوادي الجديد': 'new-valley',
-  'مطروح': 'matrouh',
-  'الفيوم': 'fayoum',
-  'بني سويف': 'beni-suef',
-  'المنيا': 'minya',
-  'أسيوط': 'assiut',
-  'قنا': 'qena',
-  'الأقصر': 'luxor',
-  'الإسكندرية': 'alexandria',
-  'البحيرة': 'beheira',
-  'سوهاج': 'sohag',
-  'البحر الأحمر': 'red-sea',
-}
-
-// «قطاع …» papers are set nationwide by the institutes sector, not by one region
-const SECTORS = {
-  'المعاهد الأزهرية': 'azhar-institutes',
 }
 
 // booklet-2026 is order 1, so the first file gets order 2
