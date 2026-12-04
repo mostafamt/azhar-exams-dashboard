@@ -28,7 +28,7 @@ const tree = buildTree({
     doc(`${PREP}/subjects/quran`, { categoryId: 'sharia' }),
   ],
   exams: [
-    doc(`${SEC}/subjects/chemistry/exams/1446h-first-round`, { year: 2025, images: page }),
+    doc(`${SEC}/subjects/chemistry/exams/1446h-first-round`, { year: 2025, images: page, answerImages: [...page, ...page] }),
     doc(`${SEC}/subjects/chemistry/exams/1446h-second-round`, { year: 2025, images: page }),
     doc(`${SEC}/subjects/chemistry/exams/booklet-2026`, { year: 2026, images: [...page, ...page] }),
     doc(`${SEC}/subjects/physics-lang/exams/booklet-2026`, { year: 2026, images: page }),
@@ -72,6 +72,11 @@ describe('summaries', () => {
     assert.equal(chemistry.real, 2)
     assert.equal(chemistry.firstYear, 2025)
     assert.equal(chemistry.lastYear, 2026)
+    assert.equal(chemistry.withAnswers, 1)
+    assert.equal(chemistry.answerPages, 2)
+    assert.equal(s.withAnswers, 1)
+    // Answer pages are counted apart from exam pages
+    assert.equal(s.pages, 7)
   })
 })
 

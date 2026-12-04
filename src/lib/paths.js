@@ -49,9 +49,18 @@ export function categoriesPath(sectionIds) {
   return `${docPath(sectionIds)}/categories`
 }
 
-// Cloudinary folder for an exam's pages (under ROOT_FOLDER), mirroring the Firestore path
-export function examStoragePrefix([gradeId, sectionId, subjectId, examId]) {
-  return `exams/${gradeId}/${sectionId}/${subjectId}/${examId}`
+// The page sets an exam document holds, each an ExamImage[] field (docs/answer-sheets-plan.md).
+// `folder` is the Cloudinary subfolder under the exam's folder.
+export const PAGE_SETS = {
+  images: { label: 'الامتحان', folder: '' },
+  answerImages: { label: 'نموذج الإجابة', folder: 'answers' },
+}
+
+// Cloudinary folder for an exam's pages (under ROOT_FOLDER), mirroring the Firestore path;
+// answer-sheet pages go in its `answers/` subfolder
+export function examStoragePrefix([gradeId, sectionId, subjectId, examId], field = 'images') {
+  const base = `exams/${gradeId}/${sectionId}/${subjectId}/${examId}`
+  return PAGE_SETS[field].folder ? `${base}/${PAGE_SETS[field].folder}` : base
 }
 
 // App URL for a node in the tree.

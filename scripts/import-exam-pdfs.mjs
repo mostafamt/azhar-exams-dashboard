@@ -12,6 +12,10 @@
 //   تفسير_وحديث_3ع_01_منطقة_القاهرة_2026م.pdf → same, named «منطقة القاهرة 2026» (Azhar region)
 //   تفسير_وحديث_2ع_01_قطاع_المعاهد_الأزهرية_2026م.pdf → 2026-first-term-azhar-institutes (nationwide paper)
 //
+// An answer sheet is the exam's file name plus «_إجابة»; its pages are added to that exam's
+// `answerImages` (docs/answer-sheets-plan.md). The exam must exist or be in the same folder:
+//   نحو_01_الدور_الأول_2025م_إجابة.pdf        → answer sheet of 2025-first
+//
 // When the folder's numbering does not start at 01, pass its first number (--first=32 → order 2).
 //
 //   node --env-file=.env scripts/import-exam-pdfs.mjs pdfs third-secondary/scientific/chemistry
@@ -55,8 +59,17 @@ const ROUNDS = {
   'الثاني': { hijriSlug: 'second-round', slug: 'second', term: 'retake' },
 }
 
-// booklet-2026 is order 1, so the first file gets order 2
+const ANSWER_SUFFIX = /_إجابة(\.pdf)$/
+
+// { …exam fields, file, answer }: an answer sheet parses like its exam, minus the suffix
 function parseName(file) {
+  const answer = ANSWER_SUFFIX.test(file.normalize('NFC'))
+  const exam = parseExamName(answer ? file.normalize('NFC').replace(ANSWER_SUFFIX, '$1') : file)
+  return { ...exam, file, answer }
+}
+
+// booklet-2026 is order 1, so the first file gets order 2
+function parseExamName(file) {
   const name = file.normalize('NFC')
   let m = name.match(/^[^_\d]+(?:_[^_\d]+)*_(\d+)_الدور_(الأول|الثاني)_(\d{4})(هـ|م)\.pdf$/)
   if (m) {
@@ -137,11 +150,16 @@ function encode(value) {
   return { mapValue: { fields: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, encode(v)])) } }
 }
 
-async function exists(path) {
+// The document's REST fields, or null when it doesn't exist
+async function getFields(path) {
   const res = await fetch(`${API}/${path}`)
-  if (res.status === 404) return false
+  if (res.status === 404) return null
   if (!res.ok) throw new Error(`GET ${path}: ${res.status} ${await res.text()}`)
-  return true
+  return (await res.json()).fields ?? {}
+}
+
+async function exists(path) {
+  return (await getFields(path)) !== null
 }
 
 function hasCommand(name, arg) {
@@ -244,6 +262,37 @@ async function createExam(exam, images, token) {
   if (!res.ok) throw new Error(`commit ${exam.id}: ${res.status} ${await res.text()}`)
 }
 
+// Sets only `answerImages` on an existing exam; fails if the exam is gone.
+async function addAnswers(exam, images, token) {
+  const name = `${DB}/${SUBJECT_PATH}/exams/${exam.id}`
+  const res = await fetch(`${API.replace(/\/documents$/, '/documents:commit')}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      writes: [{
+        update: { name, fields: { answerImages: encode(images) } },
+        updateMask: { fieldPaths: ['answerImages'] },
+        currentDocument: { exists: true },
+        updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+      }],
+    }),
+  })
+  if (!res.ok) throw new Error(`commit answers ${exam.id}: ${res.status} ${await res.text()}`)
+}
+
+// Renders `exam.file`, uploads its pages to `folder` and returns their ExamImage list.
+async function uploadPdf(exam, folder) {
+  const work = mkdtempSync(join(tmpdir(), 'exam-pdf-'))
+  try {
+    const pages = await renderPages(join(dir, exam.file), work)
+    const images = []
+    for (const page of pages) images.push(await upload(page, folder))
+    return images
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
 for (const [name, value] of Object.entries({ VITE_FIREBASE_PROJECT_ID: PROJECT, VITE_CLOUDINARY_CLOUD_NAME: CLOUD, VITE_CLOUDINARY_UPLOAD_PRESET: PRESET })) {
   if (!value) throw new Error(`Missing ${name} in .env`)
 }
@@ -252,33 +301,61 @@ const token = process.env.ACCESS_TOKEN
 if (WRITE && !token) throw new Error('ACCESS_TOKEN is not set')
 
 const parsed = readdirSync(dir).filter((f) => /\.pdf$/i.test(f)).sort().map(parseName)
-const exams = numberDuplicates(parsed)
-if (new Set(exams.map((e) => e.id)).size !== exams.length) throw new Error('two files map to the same exam id')
+// Numbered apart: an exam and its answer sheet share one id
+const exams = numberDuplicates(parsed.filter((e) => !e.answer))
+const answers = numberDuplicates(parsed.filter((e) => e.answer))
+for (const list of [exams, answers]) {
+  if (new Set(list.map((e) => e.id)).size !== list.length) throw new Error('two files map to the same exam id')
+}
 
 let failed = 0
+const label = (exam) => `${exam.id}  ${exam.name}  (year ${exam.year}, term ${exam.term}, order ${exam.order})`
+const examFolder = (exam) => `${ROOT_FOLDER}/exams/${gradeId}/${sectionId}/${subjectId}/${exam.id}`
+
+// Exams first, so an exam and its answer sheet can be imported in one run
 for (const exam of exams) {
-  const label = `${exam.id}  ${exam.name}  (year ${exam.year}, term ${exam.term}, order ${exam.order})`
   if (await exists(`${SUBJECT_PATH}/exams/${exam.id}`)) {
-    console.log(`skip    ${label}: already exists`)
+    console.log(`skip    ${label(exam)}: already exists`)
     continue
   }
   if (!WRITE) {
-    console.log(`create  ${label}  ← ${exam.file}`)
+    console.log(`create  ${label(exam)}  ← ${exam.file}`)
     continue
   }
-  const work = mkdtempSync(join(tmpdir(), 'exam-pdf-'))
   try {
-    const pages = await renderPages(join(dir, exam.file), work)
-    const folder = `${ROOT_FOLDER}/exams/${gradeId}/${sectionId}/${subjectId}/${exam.id}`
-    const images = []
-    for (const page of pages) images.push(await upload(page, folder))
+    const images = await uploadPdf(exam, examFolder(exam))
     await createExam(exam, images, token)
-    console.log(`created ${label}: ${images.length} pages`)
+    console.log(`created ${label(exam)}: ${images.length} pages`)
   } catch (error) {
     failed++
-    console.error(`FAILED  ${label}: ${error.message}`)
-  } finally {
-    rmSync(work, { recursive: true, force: true })
+    console.error(`FAILED  ${label(exam)}: ${error.message}`)
+  }
+}
+
+for (const answer of answers) {
+  const fields = await getFields(`${SUBJECT_PATH}/exams/${answer.id}`)
+  // In a dry run, an exam listed above as "create" doesn't exist yet but will
+  const comingInThisRun = !WRITE && exams.some((e) => e.id === answer.id)
+  if (!fields && !comingInThisRun) {
+    failed++
+    console.error(`FAILED  answers ${answer.id}: no such exam (import the exam first) ← ${answer.file}`)
+    continue
+  }
+  if (fields?.answerImages?.arrayValue?.values?.length) {
+    console.log(`skip    answers ${answer.id}: the exam already has an answer sheet`)
+    continue
+  }
+  if (!WRITE) {
+    console.log(`answers ${label(answer)}  ← ${answer.file}`)
+    continue
+  }
+  try {
+    const images = await uploadPdf(answer, `${examFolder(answer)}/answers`)
+    await addAnswers(answer, images, token)
+    console.log(`added   answers ${answer.id}: ${images.length} pages`)
+  } catch (error) {
+    failed++
+    console.error(`FAILED  answers ${answer.id}: ${error.message}`)
   }
 }
 if (!WRITE) console.log('\nDry run; pass --write (with ACCESS_TOKEN) to import.')

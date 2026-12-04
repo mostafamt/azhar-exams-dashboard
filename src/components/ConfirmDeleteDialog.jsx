@@ -4,6 +4,8 @@ import { errorMessage } from '../lib/errors'
 import { LEVEL_LABELS, LEVELS } from '../lib/paths'
 import { Modal } from './Modal'
 
+const COUNT_LABELS = { images: 'صورة', answerImages: 'صورة إجابة' }
+
 // Shows everything that will be removed, and asks for the item's name before deleting.
 export function ConfirmDeleteDialog({ ids, item, onClose }) {
   const label = item.name || item.id
@@ -32,9 +34,9 @@ export function ConfirmDeleteDialog({ ids, item, onClose }) {
 
   const ownLevel = LEVELS[ids.length - 1]
   const summary = plan
-    ? ['sections', 'subjects', 'exams', 'images']
+    ? ['sections', 'subjects', 'exams', 'images', 'answerImages']
         .filter((level) => level !== ownLevel && plan.counts[level] > 0)
-        .map((level) => `${plan.counts[level]} ${level === 'images' ? 'صورة' : LEVEL_LABELS[level]}`)
+        .map((level) => `${plan.counts[level]} ${COUNT_LABELS[level] ?? LEVEL_LABELS[level]}`)
     : []
 
   return (

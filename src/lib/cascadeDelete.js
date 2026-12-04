@@ -10,7 +10,7 @@ const BATCH_LIMIT = 500
 export async function planDelete(ids) {
   const plan = {
     docs: [], // [{ path, depth }]
-    counts: { sections: 0, subjects: 0, exams: 0, images: 0 },
+    counts: { sections: 0, subjects: 0, exams: 0, images: 0, answerImages: 0 },
   }
 
   async function visit(nodeIds, data) {
@@ -20,6 +20,7 @@ export async function planDelete(ids) {
 
     if (level === 'exams') {
       plan.counts.images += data?.images?.length ?? 0
+      plan.counts.answerImages += data?.answerImages?.length ?? 0
       return
     }
     if (level === 'sections') {

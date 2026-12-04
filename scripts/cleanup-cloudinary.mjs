@@ -91,7 +91,10 @@ async function listUsedPublicIds() {
     for (const d of snapshot.docs) {
       if (LEVELS[depth] === 'exams') {
         exams++
-        for (const image of d.data().images ?? []) {
+        // Both page sets: the exam pages and the answer sheet (docs/answer-sheets-plan.md).
+        // Missing one here would delete all of its files.
+        const { images = [], answerImages = [] } = d.data()
+        for (const image of [...images, ...answerImages]) {
           const id = image.publicId ?? publicIdFromUrl(image.url)
           if (id) used.add(id)
         }

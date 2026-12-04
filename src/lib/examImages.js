@@ -17,26 +17,29 @@ const PARALLEL_UPLOADS = 3
 // browser, so removing an image only removes it from Firestore (it disappears from the app);
 // the Cloudinary file stays until it's cleaned up with the secret outside the app.
 
-// Read-modify-write of the exam's `images` array inside a transaction, so two admins
+// Every function here works on one page set of the exam: `field` is 'images' (the exam pages,
+// the default) or 'answerImages' (the answer sheet); see PAGE_SETS in paths.js.
+
+// Read-modify-write of one of the exam's page arrays inside a transaction, so two admins
 // uploading or reordering at the same time don't overwrite each other.
-async function updateImages(examIds, change) {
+async function updateImages(examIds, field, change) {
   const examRef = doc(db, docPath(examIds))
   return runTransaction(db, async (tx) => {
     const snapshot = await tx.get(examRef)
     if (!snapshot.exists()) throw Object.assign(new Error('الامتحان غير موجود'), { code: 'not-found' })
-    const { images, result } = change(snapshot.data().images ?? [])
-    tx.update(examRef, { images, updatedAt: serverTimestamp() })
+    const { images, result } = change(snapshot.data()[field] ?? [])
+    tx.update(examRef, { [field]: images, updatedAt: serverTimestamp() })
     return result
   })
 }
 
 // Compresses (≤2000px WebP, so uploads stay small on slow connections) and uploads one
 // image or PDF page; returns its ExamImage metadata plus the short-lived delete token.
-async function uploadOne(examIds, source, onProgress) {
+async function uploadOne(examIds, field, source, onProgress) {
   const { blob } = await compressImage(source)
   const id = crypto.randomUUID()
   const uploaded = await uploadImage(blob, {
-    folder: `${ROOT_FOLDER}/${examStoragePrefix(examIds)}`,
+    folder: `${ROOT_FOLDER}/${examStoragePrefix(examIds, field)}`,
     publicId: id,
     onProgress,
   })
@@ -57,11 +60,11 @@ async function uploadOne(examIds, source, onProgress) {
 }
 
 /**
- * Uploads `sources` (image files or PDF pages) and appends them, in order, to the exam's images.
+ * Uploads `sources` (image files or PDF pages) and appends them, in order, to the exam's `field`.
  * onProgress(index, { progress, status, error }) is called per source.
  * Resolves with the number that failed.
  */
-export async function uploadExamImages(examIds, sources, onProgress) {
+export async function uploadExamImages(examIds, sources, onProgress, field = 'images') {
   const results = new Array(sources.length)
   let next = 0
 
@@ -70,7 +73,7 @@ export async function uploadExamImages(examIds, sources, onProgress) {
       const i = next++
       try {
         onProgress(i, { progress: 0, status: 'uploading' })
-        results[i] = await uploadOne(examIds, sources[i], (progress) =>
+        results[i] = await uploadOne(examIds, field, sources[i], (progress) =>
           onProgress(i, { progress, status: 'uploading' }),
         )
         onProgress(i, { progress: 1, status: 'saving' })
@@ -84,7 +87,7 @@ export async function uploadExamImages(examIds, sources, onProgress) {
   const uploaded = results.filter(Boolean)
   if (uploaded.length > 0) {
     try {
-      await updateImages(examIds, (images) => ({
+      await updateImages(examIds, field, (images) => ({
         images: [...images, ...uploaded.map((r) => r.image)],
       }))
     } catch (error) {
@@ -99,8 +102,8 @@ export async function uploadExamImages(examIds, sources, onProgress) {
 }
 
 // `orderedIds` is the new page order. Images added meanwhile by someone else stay, at the end.
-export function reorderExamImages(examIds, orderedIds) {
-  return updateImages(examIds, (images) => {
+export function reorderExamImages(examIds, orderedIds, field = 'images') {
+  return updateImages(examIds, field, (images) => {
     const byId = new Map(images.map((image) => [image.id, image]))
     const reordered = orderedIds.map((id) => byId.get(id)).filter(Boolean)
     const rest = images.filter((image) => !orderedIds.includes(image.id))
@@ -108,17 +111,17 @@ export function reorderExamImages(examIds, orderedIds) {
   })
 }
 
-export function deleteExamImage(examIds, imageId) {
-  return updateImages(examIds, (images) => ({
+export function deleteExamImage(examIds, imageId, field = 'images') {
+  return updateImages(examIds, field, (images) => ({
     images: images.filter((image) => image.id !== imageId),
   }))
 }
 
 // Uploads `file` in place of `imageId`, keeping its position.
-export async function replaceExamImage(examIds, imageId, file, onProgress = () => {}) {
-  const { image, deleteToken } = await uploadOne(examIds, file, onProgress)
+export async function replaceExamImage(examIds, imageId, file, field = 'images', onProgress = () => {}) {
+  const { image, deleteToken } = await uploadOne(examIds, field, file, onProgress)
   try {
-    await updateImages(examIds, (images) => {
+    await updateImages(examIds, field, (images) => {
       const index = images.findIndex((x) => x.id === imageId)
       if (index === -1) throw Object.assign(new Error('الصورة لم تعد موجودة'), { code: 'not-found' })
       return { images: images.with(index, image) }

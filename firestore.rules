@@ -23,10 +23,12 @@ service cloud.firestore {
       );
     }
 
-    // Every node in the tree has a display name.
+    // Every node in the tree has a display name. An exam's answer sheet, when set, is a list of
+    // pages like `images` (docs/answer-sheets-plan.md).
     function validNode() {
       return request.resource.data.name is string
-        && request.resource.data.name.size() <= 200;
+        && request.resource.data.name.size() <= 200
+        && (!('answerImages' in request.resource.data) || request.resource.data.answerImages is list);
     }
 
     // grades and all nested sections/subjects/exams: public read, admin write

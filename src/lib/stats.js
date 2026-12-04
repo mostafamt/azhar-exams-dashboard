@@ -77,6 +77,7 @@ export function buildTree({ grades, sections, subjects, exams }) {
                           ...exam,
                           ...parseExamId(exam.id, exam),
                           pages: exam.images?.length ?? 0,
+                          answerPages: exam.answerImages?.length ?? 0,
                           createdAt: toDate(exam.createdAt),
                         }
                       }),
@@ -123,6 +124,8 @@ export function subjectStats(subject) {
     // Everything except the booklet (and unknown ids) is a real past paper
     real: count((e) => e.kind !== 'booklet' && e.kind !== 'other'),
     pages: exams.reduce((sum, e) => sum + e.pages, 0),
+    answerPages: exams.reduce((sum, e) => sum + e.answerPages, 0),
+    withAnswers: count((e) => e.answerPages > 0),
     firstYear: years.length ? Math.min(...years) : null,
     lastYear: years.length ? Math.max(...years) : null,
     firstRounds: count((e) => e.kind === 'round' && e.round === 'first'),
@@ -156,6 +159,8 @@ export function summarize(tree) {
     subjects: rows.length,
     exams: total(rows, 'exams'),
     pages: total(rows, 'pages'),
+    answerPages: total(rows, 'answerPages'),
+    withAnswers: total(rows, 'withAnswers'),
     // Subjects with nothing but the booklet (or nothing at all)
     thin: rows.filter((r) => r.stats.real === 0).length,
     rows,

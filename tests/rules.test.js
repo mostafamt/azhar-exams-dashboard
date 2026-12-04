@@ -77,6 +77,13 @@ describe('firestore', () => {
     await assertSucceeds(deleteDoc(doc(db, EXAM)))
   })
 
+  test('an exam answer sheet must be a list, and only admins write it', async () => {
+    await assertSucceeds(updateDoc(doc(admin().firestore(), EXAM), { answerImages: [{ id: 'a' }] }))
+    await assertFails(updateDoc(doc(admin().firestore(), EXAM), { answerImages: 'not a list' }))
+    await assertFails(updateDoc(doc(student().firestore(), EXAM), { answerImages: [] }))
+    await assertSucceeds(getDoc(doc(anon().firestore(), EXAM)))
+  })
+
   test('legacy admins/{uid} records still grant admin during the migration', async () => {
     const db = legacyAdmin().firestore()
     await assertSucceeds(setDoc(doc(db, 'grades/new'), { name: 'جديد' }))

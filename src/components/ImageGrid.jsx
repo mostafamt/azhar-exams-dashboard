@@ -6,7 +6,8 @@ import { errorMessage } from '../lib/errors'
 import { ImageViewer } from './ImageViewer'
 import { Modal } from './Modal'
 
-export function ImageGrid({ examIds, images, isAdmin }) {
+// `field` is the page set shown: 'images' (exam pages) or 'answerImages' (answer sheet).
+export function ImageGrid({ examIds, images, isAdmin, field = 'images' }) {
   const replaceInputRef = useRef(null)
   const [busyId, setBusyId] = useState(null)
   const [replacingId, setReplacingId] = useState(null)
@@ -19,11 +20,18 @@ export function ImageGrid({ examIds, images, isAdmin }) {
   const navigate = useNavigate()
   const page = Number(searchParams.get('page'))
   const viewerIndex = Number.isInteger(page) && page >= 1 && page <= images.length ? page - 1 : null
+  // Other params (the exam page's ?tab=) stay as they are
+  const withPage = (n) => {
+    const params = new URLSearchParams(searchParams)
+    if (n === null) params.delete('page')
+    else params.set('page', String(n))
+    return params
+  }
 
   function closeViewer() {
     // Opened from the grid: go back so the history doesn't fill with viewer entries
     if (location.state?.fromGrid) navigate(-1)
-    else setSearchParams({}, { replace: true })
+    else setSearchParams(withPage(null), { replace: true })
   }
 
   async function run(imageId, action) {
@@ -41,7 +49,7 @@ export function ImageGrid({ examIds, images, isAdmin }) {
   function move(index, delta) {
     const ids = images.map((image) => image.id)
     ;[ids[index], ids[index + delta]] = [ids[index + delta], ids[index]]
-    run(images[index].id, () => reorderExamImages(examIds, ids))
+    run(images[index].id, () => reorderExamImages(examIds, ids, field))
   }
 
   return (
@@ -55,7 +63,7 @@ export function ImageGrid({ examIds, images, isAdmin }) {
       <ol className="image-grid">
         {images.map((image, i) => (
           <li key={image.id} className={busyId === image.id ? 'busy' : undefined}>
-            <Link to={`?page=${i + 1}`} state={{ fromGrid: true }} aria-label={`عرض الصفحة ${i + 1}`}>
+            <Link to={`?${withPage(i + 1)}`} state={{ fromGrid: true }} aria-label={`عرض الصفحة ${i + 1}`}>
               <img
                 src={image.thumbUrl ?? image.url}
                 alt={`صفحة ${i + 1}`}
@@ -128,7 +136,7 @@ export function ImageGrid({ examIds, images, isAdmin }) {
             const file = e.target.files[0]
             e.target.value = ''
             if (file && replacingId) {
-              run(replacingId, () => replaceExamImage(examIds, replacingId, file))
+              run(replacingId, () => replaceExamImage(examIds, replacingId, file, field))
             }
           }}
         />
@@ -139,7 +147,7 @@ export function ImageGrid({ examIds, images, isAdmin }) {
           images={images}
           index={viewerIndex}
           onIndexChange={(i) =>
-            setSearchParams({ page: String(i + 1) }, { replace: true, state: location.state })
+            setSearchParams(withPage(i + 1), { replace: true, state: location.state })
           }
           onClose={closeViewer}
         />
@@ -159,7 +167,7 @@ export function ImageGrid({ examIds, images, isAdmin }) {
               onClick={() => {
                 const { image } = confirmDelete
                 setConfirmDelete(null)
-                run(image.id, () => deleteExamImage(examIds, image.id))
+                run(image.id, () => deleteExamImage(examIds, image.id, field))
               }}
             >
               حذف

@@ -46,7 +46,12 @@ function Cards({ ids, items, level, isAdmin, setDialog }) {
             <span className="card-title">{item.name || item.id}</span>
             {level === 'exams' && (
               <span className="card-meta">
-                {[item.year, TERM_LABELS[item.term], `${item.images?.length ?? 0} صفحة`]
+                {[
+                  item.year,
+                  TERM_LABELS[item.term],
+                  `${item.images?.length ?? 0} صفحة`,
+                  item.answerImages?.length > 0 && 'نموذج إجابة',
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </span>

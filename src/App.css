@@ -1002,7 +1002,7 @@ label.form {
 /* Statistics (/stats) and the admin strip on the home page */
 .stat-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 12px;
   list-style: none;
   margin: 0 0 24px;
@@ -1255,4 +1255,130 @@ a.stat-tile:focus-visible {
 
 .admin-summary-link:hover {
   text-decoration: underline;
+}
+
+/* Exam page tabs: الامتحان / نموذج الإجابة / مقارنة */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 20px;
+  border-bottom: 2px solid var(--border);
+}
+
+.tab {
+  margin-bottom: -2px;
+  padding: 8px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text-h);
+}
+
+.tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tab-count {
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--text-h);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tab.active .tab-count {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+}
+
+/* Compare: exam (right) and answers (left), each its own scroll box */
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.compare-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: max(420px, calc(100dvh - 240px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.compare-column h2 {
+  margin: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-h);
+  font-size: 1rem;
+}
+
+.compare-pages {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+
+.compare-pages li {
+  position: relative;
+}
+
+.compare-pages button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  cursor: zoom-in;
+}
+
+.compare-pages img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.compare-switch {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  /* One column at a time; both share one grid cell and the hidden one keeps its scroll */
+  .compare {
+    grid-template-columns: 1fr;
+  }
+
+  .compare-column {
+    grid-area: 1 / 1;
+  }
+
+  .compare-column:not(.shown) {
+    visibility: hidden;
+  }
+
+  .compare-switch {
+    display: inline-flex;
+    margin-bottom: 12px;
+  }
 }

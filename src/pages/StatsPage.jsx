@@ -71,6 +71,12 @@ function Report({ data: { tree, orphans, questions, students } }) {
         tiles={[
           { label: 'امتحان', value: summary.exams, to: '#subjects' },
           { label: 'صفحة', value: summary.pages.toLocaleString('en') },
+          {
+            label: 'امتحان له نموذج إجابة',
+            value: summary.withAnswers,
+            to: '#subjects',
+            hint: `من ${summary.exams} · ${summary.answerPages} صفحة إجابة`,
+          },
           { label: 'مادة', value: summary.subjects, to: '#sections', hint: `في ${summary.sections} أقسام` },
           { label: 'مادة بلا امتحانات سابقة', value: summary.thin, to: '#subjects', hint: 'الكتيب فقط أو لا شيء' },
           { label: 'سؤال في البنك', value: questions, to: '/question-bank' },
@@ -138,6 +144,7 @@ const SUBJECT_COLUMNS = [
   { key: 'second', label: 'الدور الثاني', value: (r) => r.stats.secondRounds },
   { key: 'samples', label: 'نماذج', value: (r) => r.stats.samples },
   { key: 'regions', label: 'محافظات', value: (r) => r.stats.regions },
+  { key: 'answers', label: 'بإجابة', value: (r) => r.stats.withAnswers },
   { key: 'pages', label: 'الصفحات', value: (r) => r.stats.pages },
   { key: 'lastAdded', label: 'آخر إضافة', value: (r) => r.stats.lastAdded?.getTime() ?? 0 },
 ]
@@ -213,6 +220,7 @@ function SubjectsTable({ rows, tree }) {
                 <td>{stats.secondRounds || '—'}</td>
                 <td>{stats.samples || '—'}</td>
                 <td>{stats.regions || '—'}</td>
+                <td>{stats.withAnswers ? `${stats.withAnswers}/${stats.exams}` : '—'}</td>
                 <td>{stats.pages}</td>
                 <td className="muted">{formatDate(stats.lastAdded)}</td>
               </tr>

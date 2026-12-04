@@ -14,7 +14,8 @@ const STATUS_LABELS = {
 // "page-2.jpg" before "page-10.jpg", so scanned pages keep their order
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })
 
-export function ImageUploader({ examIds }) {
+// `field` is the page set to add to: 'images' (exam pages) or 'answerImages' (answer sheet).
+export function ImageUploader({ examIds, field = 'images' }) {
   const inputRef = useRef(null)
   const [uploads, setUploads] = useState([])
   const [dragging, setDragging] = useState(false)
@@ -54,8 +55,11 @@ export function ImageUploader({ examIds }) {
 
     setUploads(sources.map((s) => ({ name: s.name, progress: 0, status: 'queued' })))
     try {
-      await uploadExamImages(examIds, sources, (i, update) =>
-        setUploads((list) => list.map((u, j) => (j === i ? { ...u, ...update } : u))),
+      await uploadExamImages(
+        examIds,
+        sources,
+        (i, update) => setUploads((list) => list.map((u, j) => (j === i ? { ...u, ...update } : u))),
+        field,
       )
     } catch {
       // Per-file errors are already shown in the list
@@ -79,7 +83,7 @@ export function ImageUploader({ examIds }) {
           start(e.dataTransfer.files)
         }}
       >
-        <p>اسحب صور الامتحان أو ملف PDF إلى هنا أو</p>
+        <p>اسحب صور {field === 'answerImages' ? 'نموذج الإجابة' : 'الامتحان'} أو ملف PDF إلى هنا أو</p>
         <button
           type="button"
           className="primary"
