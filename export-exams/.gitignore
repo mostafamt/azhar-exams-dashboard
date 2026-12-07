@@ -1,0 +1,4 @@
+work/*/src/
+work/*/_preview/
+test/
+__pycache__/
