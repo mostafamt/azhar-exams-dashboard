@@ -315,7 +315,7 @@ font-family:"Noto Naskh Arabic";font-weight:700;font-size:10pt;display:flex;alig
     b = PdfReader(bp); h = PdfReader(hp); w = PdfWriter()
     assert len(b.pages) == len(h.pages)
     for p, q in zip(b.pages, h.pages):
-        p.merge_page(q); w.add_page(p)
+        w.add_page(p).merge_page(q)  # pypdf 7: merge only onto a page already in the writer
     w.add_metadata({'/Title': f'{prefix} - {subject} - {dawr} ({year})'})
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     w.write(out)
