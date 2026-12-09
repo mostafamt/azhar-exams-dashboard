@@ -23,6 +23,7 @@ export const GOVERNORATES = {
   'سوهاج': 'sohag',
   'البحر الأحمر': 'red-sea',
   'دمياط': 'damietta',
+  'أسوان': 'aswan',
 }
 
 // «قطاع …» papers are set nationwide by the institutes sector, not by one region
