@@ -114,6 +114,9 @@ def _wrap(m):
     t2 = t.rstrip(' '); post = t[len(t2):] + post; t = t2
     return pre + '<span class="ce">' + t + '</span>' + post
 def inl(t, auto=True):
+    # keep chemical formulas ([[...]], which may use _{..} / ^{..}) away from the Quran-brace rules
+    chem = []
+    t = re.sub(r'\[\[.*?\]\](?!\])', lambda m: chem.append(m.group(0)) or f'\x0e{len(chem)-1}\x0f', t)
     t = re.sub(r'\{\{(.*?)\}\}', lambda m: '<span class="qt">﴿' + m.group(1) + '﴾</span>', t)
     t = re.sub(r'(?<!\{)\{([^{}]+)\}(?!\})', lambda m: '<span class="qt">﴿' + m.group(1) + '﴾</span>', t)
     for _ in range(3):
@@ -128,6 +131,7 @@ def inl(t, auto=True):
         t = re.sub(r'\[r:([^\[\]]*)\]', r'<span class="sqr"><span class="rr">\1</span><span class="rs">√</span></span>', t)
         t = re.sub(r'\[f:([^\[\]~]*)~([^\[\]]*)\]', r'<span class="frac"><span>\1</span><span>\2</span></span>', t)
     auto = False
+    t = re.sub('\x0e(\\d+)\x0f', lambda m: chem[int(m.group(1))], t)
     parts = re.split(r'(\[\[.*?\]\](?!\]))', t)
     out = []
     for p in parts:
