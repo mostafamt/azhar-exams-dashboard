@@ -32,6 +32,7 @@ p { margin: 0 0 4px 0; }
 .ch { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; row-gap: 2px; margin: 2px 0 6px 0; padding-right: 22px; }
 .ch.one { grid-template-columns: 1fr; }
 .ch.four { grid-template-columns: repeat(4, auto); justify-content: space-between; }
+.ch.three { grid-template-columns: repeat(3, 1fr); }
 .ch div { display: flex; align-items: center; }
 .c { display: inline-flex; width: 25px; height: 25px; min-width: 25px; border: 1.6px solid #000; border-radius: 50%; align-items: center; justify-content: center; margin-left: 8px; font-size: 11.5pt; line-height: 1; padding-top: 2px; }
 .tf { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 0 6px 0; gap: 14px; }
@@ -187,14 +188,14 @@ def build(src):
             emit(f'<div class="cen">{inl(rest)}</div>')
         elif tag == 'BANK':
             emit(f'<div class="bank">( {inl(rest)} )</div>')
-        elif tag in ('O', 'ON', 'O1', 'O2', 'O4', 'ON1', 'ON2', 'ON4'):
+        elif tag in ('O', 'ON', 'O1', 'O2', 'O3', 'O4', 'ON1', 'ON2', 'ON3', 'ON4'):
             opts = rest.split('|')
             labs = LETN if tag.startswith('ON') else LET
             ml = max(vis_len(o) for o in opts)
-            if tag[-1] in '124':
-                cls = {'1': 'one', '2': '', '4': 'four'}[tag[-1]]
+            if tag[-1] in '1234':
+                cls = {'1': 'one', '2': '', '3': 'three', '4': 'four'}[tag[-1]]
             else:
-                cls = 'four' if ml <= 15 and len(opts) == 4 else ('' if ml <= 34 else 'one')
+                cls = 'four' if ml <= 15 and len(opts) == 4 else 'three' if ml <= 20 and len(opts) == 3 else ('' if ml <= 34 else 'one')
             emit(f'<div class="ch {cls}">' + ''.join(f'<div><span class="c">{labs[i]}</span><span>{inl(o)}</span></div>' for i, o in enumerate(opts)) + '</div>')
         elif re.fullmatch(r'L\d*', tag):
             n = int(tag[1:] or 1)
